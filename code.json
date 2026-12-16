@@ -1,0 +1,16 @@
+{
+  "name": "Bajaj Auto ASD & Dealer Tracker",
+  "short_name": "Bajaj Tracker",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#002266",
+  "theme_color": "#003399",
+  "icons": [
+    {
+      "src": "https://cdn-icons-png.flaticon.com/512/2972/2972185.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
