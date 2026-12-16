@@ -1,0 +1,2186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#002266" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Bajaj Auto • ASD & Dealer Network Dashboard</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" href="https://cdn-icons-png.flaticon.com/512/2972/2972185.png" />
+  <!-- SheetJS (xlsx) to read .xlsx Excel files directly in the browser -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <!-- PapaParse for CSV parsing -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+  <!-- Firebase App & Auth SDKs (Compat v10) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script>
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
+      });
+    }
+  </script>
+  <style>
+    :root {
+      --primary: #003399;
+      --primary-light: #e6eefc;
+      --accent: #0077ff;
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --text-main: #111827;
+      --text-muted: #6b7280;
+      --border: #e5e7eb;
+      --green: #10b981;
+      --green-bg: #d1fae5;
+      --amber: #f59e0b;
+      --amber-bg: #fef3c7;
+      --red: #ef4444;
+      --red-bg: #fee2e2;
+      --radius: 14px;
+      --shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text-main);
+      padding-bottom: calc(36px + env(safe-area-inset-bottom));
+      -webkit-font-smoothing: antialiased;
+    }
+
+    header {
+      background: linear-gradient(135deg, #002266 0%, #0044cc 100%);
+      color: #ffffff;
+      padding: calc(16px + env(safe-area-inset-top)) 16px 16px;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      box-shadow: 0 4px 12px rgba(0, 34, 102, 0.15);
+    }
+
+    .header-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .header-actions-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .brand-title {
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+    }
+
+    .live-badge {
+      background: rgba(16, 185, 129, 0.2);
+      color: #6ee7b7;
+      border: 1px solid rgba(16, 185, 129, 0.4);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 99px;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+    }
+
+    .live-dot {
+      width: 6px;
+      height: 6px;
+      background-color: #10b981;
+      border-radius: 50%;
+      animation: pulse 1.8s infinite;
+    }
+
+    @keyframes pulse {
+      0% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(1.3); }
+      100% { opacity: 1; transform: scale(1); }
+    }
+
+    .selector-group {
+      display: none;
+      gap: 8px;
+      margin-top: 12px;
+      flex-wrap: wrap;
+    }
+
+    .selector-group.visible {
+      display: flex;
+    }
+
+    select {
+      flex: 1;
+      min-width: 190px;
+      background: #ffffff;
+      color: var(--text-main);
+      border: none;
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 14px;
+      font-weight: 600;
+      outline: none;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+      appearance: none;
+      background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23003399' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e");
+      background-repeat: no-repeat;
+      background-position: right 10px center;
+      background-size: 16px;
+      padding-right: 30px;
+    }
+
+    .action-btn {
+      background: rgba(255, 255, 255, 0.16);
+      color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      border-radius: 10px;
+      padding: 8px 11px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+      transition: background 0.2s;
+    }
+
+    .action-btn:active {
+      background: rgba(255, 255, 255, 0.28);
+    }
+
+    .container {
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 16px;
+    }
+
+    /* Login Card */
+    .auth-card {
+      background: var(--card);
+      border-radius: var(--radius);
+      padding: 28px 22px;
+      margin: 28px auto 0;
+      max-width: 420px;
+      box-shadow: var(--shadow);
+      border-top: 4px solid var(--primary);
+    }
+
+    .auth-title {
+      font-size: 19px;
+      font-weight: 800;
+      color: var(--text-main);
+      margin-bottom: 6px;
+      text-align: center;
+    }
+
+    .auth-sub {
+      font-size: 13px;
+      color: var(--text-muted);
+      text-align: center;
+      margin-bottom: 20px;
+      line-height: 1.45;
+    }
+
+    .form-group {
+      margin-bottom: 14px;
+    }
+
+    .form-label {
+      display: block;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-main);
+      margin-bottom: 6px;
+    }
+
+    .form-input {
+      width: 100%;
+      padding: 11px 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 14px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .form-input:focus {
+      border-color: var(--primary);
+    }
+
+    .primary-btn {
+      width: 100%;
+      background: linear-gradient(135deg, #002266 0%, #0044cc 100%);
+      color: #ffffff;
+      border: none;
+      border-radius: 10px;
+      padding: 12px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      margin-top: 4px;
+    }
+
+    .primary-btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .auth-error {
+      background: var(--red-bg);
+      color: #991b1b;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 9px 11px;
+      border-radius: 8px;
+      margin-bottom: 14px;
+      display: none;
+    }
+
+    .lock-screen {
+      display: none;
+      background: var(--card);
+      border-radius: var(--radius);
+      padding: 32px 20px;
+      margin-top: 24px;
+      text-align: center;
+      box-shadow: var(--shadow);
+      border-top: 4px solid var(--primary);
+    }
+
+    .lock-icon {
+      font-size: 36px;
+      margin-bottom: 12px;
+    }
+
+    .lock-title {
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--text-main);
+      margin-bottom: 8px;
+    }
+
+    .lock-desc {
+      font-size: 13px;
+      color: var(--text-muted);
+      line-height: 1.5;
+      max-width: 380px;
+      margin: 0 auto;
+    }
+
+    .profile-card {
+      background: var(--card);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      margin-bottom: 14px;
+      box-shadow: var(--shadow);
+      border-left: 4px solid var(--primary);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .profile-name {
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .profile-meta {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .status-pill {
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 99px;
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .kpi-card {
+      background: var(--card);
+      border-radius: var(--radius);
+      padding: 14px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .kpi-label {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+
+    .kpi-value {
+      font-size: 24px;
+      font-weight: 800;
+      color: var(--text-main);
+      margin: 6px 0 4px;
+    }
+
+    .kpi-sub {
+      font-size: 12px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .pos { color: var(--green); }
+    .neg { color: var(--red); }
+    .neu { color: var(--text-muted); }
+
+    .section-card {
+      background: var(--card);
+      border-radius: var(--radius);
+      padding: 16px;
+      margin-bottom: 16px;
+      box-shadow: var(--shadow);
+    }
+
+    .section-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      gap: 8px;
+    }
+
+    .section-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .section-tag {
+      font-size: 11px;
+      font-weight: 700;
+      background: var(--primary-light);
+      color: var(--primary);
+      padding: 3px 8px;
+      border-radius: 6px;
+      white-space: nowrap;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 12px;
+      background: #e5e7eb;
+      border-radius: 99px;
+      overflow: hidden;
+      margin: 8px 0;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #0044cc, #0099ff);
+      border-radius: 99px;
+      transition: width 0.5s ease;
+    }
+
+    .progress-stats {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .ytd-summary-strip {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      margin-bottom: 12px;
+      text-align: center;
+    }
+
+    .ytd-mini-label {
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
+
+    .ytd-mini-val {
+      font-size: 17px;
+      font-weight: 800;
+      color: var(--text-main);
+      margin-top: 2px;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    th {
+      text-align: left;
+      padding: 10px 6px;
+      color: var(--text-muted);
+      font-weight: 700;
+      border-bottom: 1px solid var(--border);
+      font-size: 11px;
+      text-transform: uppercase;
+    }
+
+    td {
+      padding: 10px 6px;
+      border-bottom: 1px solid var(--border);
+      font-weight: 600;
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    tr.total-row td {
+      background: #f8fafc;
+      font-weight: 800;
+      border-top: 1.5px solid #cbd5e1;
+    }
+
+    tr.clickable-row {
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+
+    tr.clickable-row:hover {
+      background: #f1f5f9;
+    }
+
+    .num {
+      text-align: right;
+    }
+
+    .remarks-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+    }
+
+    .remark-box {
+      border-radius: 10px;
+      padding: 12px 14px;
+      border-left: 4px solid var(--primary);
+      background: #f8fafc;
+    }
+
+    .remark-box.scheme {
+      border-left-color: #10b981;
+      background: #f0fdf4;
+    }
+
+    .remark-label {
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      color: var(--primary);
+      margin-bottom: 4px;
+    }
+
+    .remark-box.scheme .remark-label {
+      color: #065f46;
+    }
+
+    .remark-text {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-main);
+      line-height: 1.45;
+      white-space: pre-line;
+    }
+
+    .footer-note {
+      text-align: center;
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 8px;
+    }
+
+    .banner-msg {
+      background: #fffbeb;
+      border: 1px solid #fcd34d;
+      color: #92400e;
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 12px;
+      margin-bottom: 14px;
+      display: none;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #111827;
+      color: #fff;
+      padding: 10px 18px;
+      border-radius: 99px;
+      font-size: 13px;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s;
+      z-index: 200;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+    }
+
+    .toast.show {
+      opacity: 1;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="header-top">
+      <div class="brand-title">
+        <span id="headerBrandTitle">BAJAJ AUTO • ASD TRACKER</span>
+      </div>
+      <div class="header-actions-right">
+        <div class="live-badge" id="syncBadge">
+          <span class="live-dot"></span>
+          <span id="syncText">AUTH REQUIRED</span>
+        </div>
+        <button class="action-btn" id="logoutBtn" style="display:none;" title="Sign out">
+          Sign Out
+        </button>
+      </div>
+    </div>
+
+    <!-- Dropdown & Controls (Shown for Admin or Main Dealer once authenticated) -->
+    <div class="selector-group" id="selectorControls">
+      <select id="asdSelect" aria-label="Select Network View or ASD">
+        <option value="">Loading Network...</option>
+      </select>
+      <label class="action-btn admin-only-ctrl" for="excelUploadInput" title="Load updated Excel (.xlsx) file directly">
+        📊 Load Excel
+      </label>
+      <input type="file" id="excelUploadInput" accept=".xlsx,.xls,.csv" style="display:none;" />
+      <button class="action-btn admin-only-ctrl" id="copyAsdLinkBtn" title="Copy locked single-ASD link">
+        🔗 ASD Link
+      </button>
+      <button class="action-btn admin-only-ctrl" id="copyDealerLinkBtn" title="Copy locked Main Dealer network link">
+        🏢 Dealer Link
+      </button>
+    </div>
+  </header>
+
+  <div class="container">
+    <div class="banner-msg" id="demoBanner"></div>
+
+    <!-- Firebase Authentication Login Screen -->
+    <div class="auth-card" id="loginScreen">
+      <div class="auth-title">Bajaj Dealer & ASD Console</div>
+      <div class="auth-sub">Sign in with your authorized dealership credentials to view live performance scorecards.</div>
+      <div class="auth-error" id="authErrorMsg"></div>
+      <form id="loginForm">
+        <div class="form-group">
+          <label class="form-label" for="loginEmail">Email ID</label>
+          <input type="email" id="loginEmail" class="form-input" placeholder="e.g. 28127@bajaj.com" required autocomplete="username" />
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="loginPassword">Password</label>
+          <input type="password" id="loginPassword" class="form-input" placeholder="••••••••" required autocomplete="current-password" />
+        </div>
+        <button type="submit" class="primary-btn" id="loginSubmitBtn">Sign In to Console</button>
+      </form>
+    </div>
+
+    <!-- Shown if signed-in user has no matching ASD/Dealer assignment -->
+    <div class="lock-screen" id="lockScreen">
+      <div class="lock-icon">🔒</div>
+      <div class="lock-title" id="lockTitle">Authorized Network Link Required</div>
+      <div class="lock-desc" id="lockDesc">
+        Please open the unique dashboard link shared with your dealership or sign in with an assigned ASD/Dealer email.
+      </div>
+    </div>
+
+    <!-- Main Dashboard Content -->
+    <div id="dashboardContent" style="display:none;">
+      <div class="profile-card">
+        <div>
+          <div class="profile-name" id="asdTitle">—</div>
+          <div class="profile-meta" id="asdSubMeta">Dealer: — • Town: — • Code: —</div>
+        </div>
+        <span class="status-pill" id="perfBadge">—</span>
+      </div>
+
+      <!-- 6 Key Metrics Grid -->
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label">MTD Retail (TY)</div>
+          <div class="kpi-value" id="kpiRetailTY">0</div>
+          <div class="kpi-sub" id="kpiRetailGr">LY: 0 (0%)</div>
+        </div>
+
+        <div class="kpi-card">
+          <div class="kpi-label">Monthly Retail Target</div>
+          <div class="kpi-value" id="kpiTarget">0</div>
+          <div class="kpi-sub neu" id="kpiBalance">Balance: 0</div>
+        </div>
+
+        <div class="kpi-card">
+          <div class="kpi-label">Enquiry Target</div>
+          <div class="kpi-value" id="kpiEnquiryTarget">0</div>
+          <div class="kpi-sub neu" id="kpiEnquiryNote">Monthly Lead Goal</div>
+        </div>
+
+        <div class="kpi-card">
+          <div class="kpi-label">Test Ride Target</div>
+          <div class="kpi-value" id="kpiTestRideTarget">0</div>
+          <div class="kpi-sub neu" id="kpiTestRideNote">Monthly TR Goal</div>
+        </div>
+
+        <div class="kpi-card">
+          <div class="kpi-label">Current Stock</div>
+          <div class="kpi-value" id="kpiStock">0</div>
+          <div class="kpi-sub neu" id="kpiStockDays">Stock Cover: —</div>
+        </div>
+
+        <div class="kpi-card">
+          <div class="kpi-label">M3 + Sports Share</div>
+          <div class="kpi-value" id="kpiPremiumShare">0%</div>
+          <div class="kpi-sub neu" id="kpiPremiumUnits">0 / 0 units</div>
+        </div>
+      </div>
+
+      <!-- Monthly Plan Achievement -->
+      <div class="section-card">
+        <div class="section-header">
+          <span class="section-title">Monthly Plan Achievement (FY 2026-27)</span>
+          <span class="section-title" id="achPctText" style="color: var(--primary);">0%</span>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill" id="achProgressFill" style="width: 0%;"></div>
+        </div>
+        <div class="progress-stats">
+          <span id="achLeftLabel">Achieved: 0</span>
+          <span id="achRightLabel">Target: 0</span>
+        </div>
+      </div>
+
+      <!-- Network Summary Table (Shown ONLY when Main Dealer "ALL NETWORK" rollup is selected) -->
+      <div class="section-card" id="networkBreakdownCard" style="display:none;">
+        <div class="section-header">
+          <span class="section-title" id="networkCardTitle">ASD Network Breakdown</span>
+          <span class="section-tag" id="networkCountTag">0 ASDs</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>ASD / Location</th>
+                <th class="num">Plan</th>
+                <th class="num">MTD TY</th>
+                <th class="num">Ach %</th>
+                <th class="num">Stock</th>
+              </tr>
+            </thead>
+            <tbody id="networkTableBody"></tbody>
+          </table>
+        </div>
+        <div style="font-size:11px; color:var(--text-muted); margin-top:8px;">
+          💡 Tap any ASD row above or use the top dropdown to inspect its individual scorecard.
+        </div>
+      </div>
+
+      <!-- Month-Till-Date (MTD) Segment Scorecard -->
+      <div class="section-card">
+        <div class="section-header">
+          <span class="section-title">Month-Till-Date (MTD) Segment Scorecard</span>
+          <span class="section-tag">MTD</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Segment</th>
+                <th class="num">MTD LY</th>
+                <th class="num">MTD TY</th>
+                <th class="num">Growth</th>
+              </tr>
+            </thead>
+            <tbody id="mtdTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Year-Till-Date (YTD) Segment-Wise Performance -->
+      <div class="section-card">
+        <div class="section-header">
+          <span class="section-title">Year-Till-Date (YTD) Segment Performance</span>
+          <span class="section-tag">FY 26-27 YTD</span>
+        </div>
+        <div class="ytd-summary-strip">
+          <div>
+            <div class="ytd-mini-label">YTD Last Year</div>
+            <div class="ytd-mini-val" id="ytdLyTotal">0</div>
+          </div>
+          <div>
+            <div class="ytd-mini-label">YTD This Year</div>
+            <div class="ytd-mini-val" id="ytdTyTotal">0</div>
+          </div>
+          <div>
+            <div class="ytd-mini-label">YTD Growth</div>
+            <div class="ytd-mini-val" id="ytdGrowthPct">0%</div>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Segment</th>
+                <th class="num">YTD LY</th>
+                <th class="num">YTD TY</th>
+                <th class="num">Growth</th>
+                <th class="num">Mix %</th>
+              </tr>
+            </thead>
+            <tbody id="ytdTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- ASM Remarks: Focus Models & Running Schemes -->
+      <div class="section-card">
+        <div class="section-header">
+          <span class="section-title">Monthly Focus & Active Schemes</span>
+          <span class="section-tag">ASM BRIEF</span>
+        </div>
+        <div class="remarks-grid">
+          <div class="remark-box">
+            <div class="remark-label">🎯 Focus Models This Month</div>
+            <div class="remark-text" id="focusModelsText">—</div>
+          </div>
+          <div class="remark-box scheme">
+            <div class="remark-label">🎁 Running Schemes & Offers</div>
+            <div class="remark-text" id="runningSchemesText">—</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="footer-note" id="lastUpdatedNote">
+        Bajaj Auto • Confidential Performance View
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast">Link copied to clipboard!</div>
+
+  <script>
+    // ============================================================================
+    // FIREBASE & GOOGLE APPS SCRIPT CONFIGURATION
+    // ============================================================================
+    const FIREBASE_CONFIG = {
+      apiKey: "AIzaSyCLhZYwao3X6NKgoZKn1k3SwDYvT5gt4Qk",
+      authDomain: "bajaj-dealer-console.firebaseapp.com",
+      projectId: "bajaj-dealer-console",
+      storageBucket: "bajaj-dealer-console.firebasestorage.app",
+      messagingSenderId: "990584369483",
+      appId: "1:990584369483:web:39990c9c186db66f97b8ce",
+      measurementId: "G-HYC48RTFPH"
+    };
+
+    const APPS_SCRIPT_API_URL = "https://script.google.com/macros/s/AKfycbzLvKZUWMeaVd971Kklvn_W0qW9F-891K5FrudFrY7VgwiZuKIjUSb3NgtWh2KZJLkV/exec";
+    const LIVE_CSV_FALLBACK_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQZ18FvWdZNBdrEDu22WFR0DZc3XExJSoMvPBx2gSPQqKQFXfur3u-K5uP-2Mzep064DQP3svRPHZeL/pub?gid=0&single=true&output=csv";
+
+    // ASM Master Admin email(s) — logging in with these unlocks full Admin Mode automatically
+    const ADMIN_EMAILS = [
+      "lakshyadev17@gmail.com",
+      "admin@bajaj.com"
+    ];
+
+    firebase.initializeApp(FIREBASE_CONFIG);
+    const auth = firebase.auth();
+
+    const OFFLINE_BACKUP_ROWS = [
+      {
+            "asd_code": "66647",
+            "asd_name": "AMIT AUTO",
+            "main_dealer": "MAYUR AUTO PVT.LTD-10210",
+            "town": "Doiwala",
+            "target": 33,
+            "stock": 41,
+            "test_ride_target": 0,
+            "enquiry_target": 0,
+            "ly_m1": 0,
+            "ly_m3": 2,
+            "ly_s1": 4,
+            "ly_s2": 1,
+            "ty_m1": 0,
+            "ty_m3": 2,
+            "ty_s1": 8,
+            "ty_s2": 1,
+            "ly_total": 7,
+            "ty_total": 11,
+            "ytd_ly_m1": 0,
+            "ytd_ly_m3": 0,
+            "ytd_ly_s1": 0,
+            "ytd_ly_s2": 0,
+            "ytd_ty_m1": 0,
+            "ytd_ty_m3": 0,
+            "ytd_ty_s1": 0,
+            "ytd_ty_s2": 0,
+            "focus_models": "Pulsar N160, Pulsar 125 Carbon, Platina 110",
+            "running_schemes": "Low Down Payment \u20b94,999 + Exchange Bonus up to \u20b93,000"
+      },
+      {
+            "asd_code": "28127",
+            "asd_name": "BHUSHAN AUTOCRAFT",
+            "main_dealer": "MAYUR AUTO PVT.LTD-10210",
+            "town": "Ballupur",
+            "target": 10,
+            "stock": 19,
+            "test_ride_target": 0,
+            "enquiry_target": 0,
+            "ly_m1": 0,
+            "ly_m3": 2,
+            "ly_s1": 0,
+            "ly_s2": 0,
+            "ty_m1": 0,
+            "ty_m3": 1,
+            "ty_s1": 2,
+            "ty_s2": 0,
+            "ly_total": 2,
+            "ty_total": 3,
+            "ytd_ly_m1": 0,
+            "ytd_ly_m3": 0,
+            "ytd_ly_s1": 0,
+            "ytd_ly_s2": 0,
+            "ytd_ty_m1": 0,
+            "ytd_ty_m3": 0,
+            "ytd_ty_s1": 0,
+            "ytd_ty_s2": 0,
+            "focus_models": "Pulsar N160, Pulsar 125 Carbon, Platina 110",
+            "running_schemes": "Low Down Payment \u20b94,999 + Exchange Bonus up to \u20b93,000"
+      },
+      {
+            "asd_code": "68161",
+            "asd_name": "DREAM LAND AUTOMOBILE",
+            "main_dealer": "MAYUR AUTO PVT.LTD-10210",
+            "town": "Vikas Nagar",
+            "target": 15,
+            "stock": 31,
+            "test_ride_target": 0,
+            "enquiry_target": 0,
+            "ly_m1": 0,
+            "ly_m3": 2,
+            "ly_s1": 1,
+            "ly_s2": 1,
+            "ty_m1": 1,
+            "ty_m3": 1,
+            "ty_s1": 0,
+            "ty_s2": 0,
+            "ly_total": 4,
+            "ty_total": 2,
+            "ytd_ly_m1": 0,
+            "ytd_ly_m3": 0,
+            "ytd_ly_s1": 0,
+            "ytd_ly_s2": 0,
+            "ytd_ty_m1": 0,
+            "ytd_ty_m3": 0,
+            "ytd_ty_s1": 0,
+            "ytd_ty_s2": 0,
+            "focus_models": "Pulsar N160, Pulsar 125 Carbon, Platina 110",
+            "running_schemes": "Low Down Payment \u20b94,999 + Exchange Bonus up to \u20b93,000"
+      },
+      {
+            "asd_code": "67520",
+            "asd_name": "GALAXY MOTOR",
+            "main_dealer": "MAYUR AUTO PVT.LTD-10210",
+            "town": "Selaqui",
+            "target": 29,
+            "stock": 50,
+            "test_ride_target": 0,
+            "enquiry_target": 0,
+            "ly_m1": 2,
+            "ly_m3": 3,
+            "ly_s1": 0,
+            "ly_s2": 0,
+            "ty_m1": 0,
+            "ty_m3": 1,
+            "ty_s1": 2,
+            "ty_s2": 0,
+            "ly_total": 5,
+            "ty_total": 3,
+            "ytd_ly_m1": 0,
+            "ytd_ly_m3": 0,
+            "ytd_ly_s1": 0,
+            "ytd_ly_s2": 0,
+            "ytd_ty_m1": 0,
+            "ytd_ty_m3": 0,
+            "ytd_ty_s1": 0,
+            "ytd_ty_s2": 0,
+            "focus_models": "Pulsar N160, Pulsar 125 Carbon, Platina 110",
+            "running_schemes": "Low Down Payment \u20b94,999 + Exchange Bonus up to \u20b93,000"
+      },
+      {
+            "asd_code": "29676",
+            "asd_name": "M/S KARAN SHILA AUTO LINK",
+            "main_dealer": "MAYUR AUTO PVT.LTD-10210",
+            "town": "Karnrapyag",
+            "target": 5,
+            "stock": 2,
+            "test_ride_target": 0,
+            "enquiry_target": 0,
+            "ly_m1": 0,
+            "ly_m3": 0,
+            "ly_s1": 1,
+            "ly_s2": 0,
+            "ty_m1": 0,
+            "ty_m3": 0,
+            "ty_s1": 0,
+            "ty_s2": 0,
+            "ly_total": 1,
+            "ty_total": 0,
+            "ytd_ly_m1": 0,
+            "ytd_ly_m3": 0,
+            "ytd_ly_s1": 0,
+            "ytd_ly_s2": 0,
+            "ytd_ty_m1": 0,
+            "ytd_ty_m3": 0,
+            "ytd_ty_s1": 0,
+            "ytd_ty_s2": 0,
+            "focus_models": "Pulsar N160, Pulsar 125 Carbon, Platina 110",
+            "running_schemes": "Low Down Payment \u20b94,999 + Exchange Bonus up to \u20b93,000"
+      },
+      {
+            "asd_code": "SRAUTO",
+            "asd_name": "M/S S.R.AUTOMOBILES",
+            "main_dealer": "MAYUR AUTO PVT.LTD-10210",
+            "town": "Mohkampur",
+            "target": 10,
+            "stock": 16,
+            "test_ride_target": 0,
+            "enquiry_target": 0,
+            "ly_m1": 0,
+            "ly_m3": 0,
+            "ly_s1": 0,
+            "ly_s2": 0,
+            "ty_m1": 0,
+            "ty_m3": 0,
+            "ty_s1": 0,
+            "ty_s2": 0,
+            "ly_total": 0,
+            "ty_total": 0,
+            "ytd_ly_m1": 0,
+            "ytd_ly_m3": 0,
+            "ytd_ly_s1": 0,
+            "ytd_ly_s2": 0,
+            "ytd_ty_m1": 0,
+            "ytd_ty_m3": 0,
+            "ytd_ty_s1": 0,
+            "ytd_ty_s2": 0,
+            "focus_models": "Pulsar N160, Pulsar 125 Carbon, Platina 110",
+            "running_schemes": "Low Down Payment \u20b94,999 + Exchange Bonus up to \u20b93,000"
+      },
+      {
+            "asd_code": "A10210",
+            "asd_name": "Mayur Auto Pvt.Ltd.",
+            "main_dealer": "MAYUR AUTO PVT.LTD-10210",
+            "town": "Rishikesh",
+            "target": 16,
+            "stock": 15,
+            "test_ride_target": 0,
+            "enquiry_target": 0,
+            "ly_m1": 0,
+            "ly_m3": 1,
+            "ly_s1": 2,
+            "ly_s2": 0,
+            "ty_m1": 0,
+            "ty_m3": 0,
+            "ty_s1": 3,
+            "ty_s2": 0,
+            "ly_total": 3,
+            "ty_total": 3,
+            "ytd_ly_m1": 0,
+            "ytd_ly_m3": 0,
+            "ytd_ly_s1": 0,
+            "ytd_ly_s2": 0,
+            "ytd_ty_m1": 0,
+            "ytd_ty_m3": 0,
+            "ytd_ty_s1": 0,
+            "ytd_ty_s2": 0,
+            "focus_models": "Pulsar N160, Pulsar 125 Carbon, Platina 110",
+            "running_schemes": "Low Down Payment \u20b94,999 + Exchange Bonus up to \u20b93,000"
+      },
+      {
+            "asd_code": "10210",
+            "asd_name": "MAYUR AUTO PVT.LTD.",
+            "main_dealer": "MAYUR AUTO PVT.LTD-10210",
+            "town": "Dehradun",
+            "target": 110,
+            "stock": 0,
+            "test_ride_target": 0,
+            "enquiry_target": 0,
+            "ly_m1": 3,
+            "ly_m3": 9,
+            "ly_s1": 18,
+            "ly_s2": 2,
+            "ty_m1": 3,
+            "ty_m3": 3,
+            "ty_s1": 8,
+            "ty_s2": 8,
+            "ly_total": 32,
+            "ty_total": 22,
+            "ytd_ly_m1": 0,
+            "ytd_ly_m3": 0,
+            "ytd_ly_s1": 0,
+            "ytd_ly_s2": 0,
+            "ytd_ty_m1": 0,
+            "ytd_ty_m3": 0,
+            "ytd_ty_s1": 0,
+            "ytd_ty_s2": 0,
+            "focus_models": "Pulsar N160, Pulsar 125 Carbon, Platina 110",
+            "running_schemes": "Low Down Payment \u20b94,999 + Exchange Bonus up to \u20b93,000"
+      },
+      {
+            "asd_code": "68224",
+            "asd_name": "NAMO JI AUTOMOBILES",
+            "main_dealer": "MAYUR AUTO PVT.LTD-10210",
+            "town": "Chamba",
+            "target": 5,
+            "stock": 14,
+            "test_ride_target": 0,
+            "enquiry_target": 0,
+            "ly_m1": 0,
+            "ly_m3": 0,
+            "ly_s1": 3,
+            "ly_s2": 0,
+            "ty_m1": 0,
+            "ty_m3": 2,
+            "ty_s1": 1,
+            "ty_s2": 0,
+            "ly_total": 3,
+            "ty_total": 3,
+            "ytd_ly_m1": 0,
+            "ytd_ly_m3": 0,
+            "ytd_ly_s1": 0,
+            "ytd_ly_s2": 0,
+            "ytd_ty_m1": 0,
+            "ytd_ty_m3": 0,
+            "ytd_ty_s1": 0,
+            "ytd_ty_s2": 0,
+            "focus_models": "Pulsar N160, Pulsar 125 Carbon, Platina 110",
+            "running_schemes": "Low Down Payment \u20b94,999 + Exchange Bonus up to \u20b93,000"
+      },
+      {
+            "asd_code": "29638",
+            "asd_name": "SHYAM MOHAN AUTO",
+            "main_dealer": "MAYUR AUTO PVT.LTD-10210",
+            "town": "Rudraprayag",
+            "target": 6,
+            "stock": 5,
+            "test_ride_target": 0,
+            "enquiry_target": 0,
+            "ly_m1": 1,
+            "ly_m3": 1,
+            "ly_s1": 2,
+            "ly_s2": 0,
+            "ty_m1": 0,
+            "ty_m3": 0,
+            "ty_s1": 0,
+            "ty_s2": 1,
+            "ly_total": 4,
+            "ty_total": 1,
+            "ytd_ly_m1": 0,
+            "ytd_ly_m3": 0,
+            "ytd_ly_s1": 0,
+            "ytd_ly_s2": 0,
+            "ytd_ty_m1": 0,
+            "ytd_ty_m3": 0,
+            "ytd_ty_s1": 0,
+            "ytd_ty_s2": 0,
+            "focus_models": "Pulsar N160, Pulsar 125 Carbon, Platina 110",
+            "running_schemes": "Low Down Payment \u20b94,999 + Exchange Bonus up to \u20b93,000"
+      },
+      {
+            "asd_code": "67097",
+            "asd_name": "CLASSIC AUTOMOBILES",
+            "main_dealer": "PUSHPAK AUTOMOBILE-13135",
+            "town": "Dhanpura",
+            "target": 15,
+            "stock": 31,
+            "test_ride_target": 0,
+            "enquiry_target": 0,
+            "ly_m1": 0,
+            "ly_m3": 6,
+            "ly_s1": 0,
+            "ly_s2": 0,
+            "ty_m1": 3,
+            "ty_m3": 1,
+            "ty_s1": 0,
+            "ty_s2": 0,
+            "ly_total": 6,
+            "ty_total": 4,
+            "ytd_ly_m1": 0,
+            "ytd_ly_m3": 0,
+            "ytd_ly_s1": 0,
+            "ytd_ly_s2": 0,
+            "ytd_ty_m1": 0,
+            "ytd_ty_m3": 0,
+            "ytd_ty_s1": 0,
+            "ytd_ty_s2": 0,
+            "focus_models": "Pulsar N160, Pulsar 125 Carbon, Platina 110",
+            "running_schemes": "Low Down Payment \u20b94,999 + Exchange Bonus up to \u20b93,000"
+      },
+      {
+            "asd_code": "68313",
+            "asd_name": "GAYATRI AUTOMOBILES",
+            "main_dealer": "PUSHPAK AUTOMOBILE-13135",
+            "town": "Gurukul Narsan",
+            "target": 6,
+            "stock": 12,
+            "test_ride_target": 0,
+            "enquiry_target": 0,
+            "ly_m1": 0,
+            "ly_m3": 6,
+            "ly_s1": 0,
+            "ly_s2": 0,
+            "ty_m1": 0,
+            "ty_m3": 2,
+            "ty_s1": 0,
+            "ty_s2": 0,
+            "ly_total": 6,
+            "ty_total": 2,
+            "ytd_ly_m1": 0,
+            "ytd_ly_m3": 0,
+            "ytd_ly_s1": 0,
+            "ytd_ly_s2": 0,
+            "ytd_ty_m1": 0,
+            "ytd_ty_m3": 0,
+            "ytd_ty_s1": 0,
+            "ytd_ty_s2": 0,
+            "focus_models": "Pulsar N160, Pulsar 125 Carbon, Platina 110",
+            "running_schemes": "Low Down Payment \u20b94,999 + Exchange Bonus up to \u20b93,000"
+      },
+      {
+            "asd_code": "69147",
+            "asd_name": "INDIAN AUTOMOBILES",
+            "main_dealer": "PUSHPAK AUTOMOBILE-13135",
+            "town": "Bhagwanpur",
+            "target": 20,
+            "stock": 36,
+            "test_ride_target": 0,
+            "enquiry_target": 0,
+            "ly_m1": 0,
+            "ly_m3": 0,
+            "ly_s1": 0,
+            "ly_s2": 0,
+            "ty_m1": 1,
+            "ty_m3": 0,
+            "ty_s1": 0,
+            "ty_s2": 0,
+            "ly_total": 0,
+            "ty_total": 1,
+            "ytd_ly_m1": 0,
+            "ytd_ly_m3": 0,
+            "ytd_ly_s1": 0,
+            "ytd_ly_s2": 0,
+            "ytd_ty_m1": 0,
+            "ytd_ty_m3": 0,
+            "ytd_ty_s1": 0,
+            "ytd_ty_s2": 0,
+            "focus_models": "Pulsar N160, Pulsar 125 Carbon, Platina 110",
+            "running_schemes": "Low Down Payment \u20b94,999 + Exchange Bonus up to \u20b93,000"
+      },
+      {
+            "asd_code": "65809",
+            "asd_name": "KRISHNA AUTO PARTS",
+            "main_dealer": "PUSHPAK AUTOMOBILE-13135",
+            "town": "Pauri",
+            "target": 8,
+            "stock": 10,
+            "test_ride_target": 0,
+            "enquiry_target": 0,
+            "ly_m1": 0,
+            "ly_m3": 0,
+            "ly_s1": 4,
+            "ly_s2": 0,
+            "ty_m1": 0,
+            "ty_m3": 1,
+            "ty_s1": 5,
+            "ty_s2": 1,
+            "ly_total": 4,
+            "ty_total": 7,
+            "ytd_ly_m1": 0,
+            "ytd_ly_m3": 0,
+            "ytd_ly_s1": 0,
+            "ytd_ly_s2": 0,
+            "ytd_ty_m1": 0,
+            "ytd_ty_m3": 0,
+            "ytd_ty_s1": 0,
+            "ytd_ty_s2": 0,
+            "focus_models": "Pulsar N160, Pulsar 125 Carbon, Platina 110",
+            "running_schemes": "Low Down Payment \u20b94,999 + Exchange Bonus up to \u20b93,000"
+      },
+      {
+            "asd_code": "66033",
+            "asd_name": "M/S MOHD AUTOMOBILES",
+            "main_dealer": "PUSHPAK AUTOMOBILE-13135",
+            "town": "Landhura",
+            "target": 9,
+            "stock": 35,
+            "test_ride_target": 0,
+            "enquiry_target": 0,
+            "ly_m1": 0,
+            "ly_m3": 0,
+            "ly_s1": 3,
+            "ly_s2": 0,
+            "ty_m1": 3,
+            "ty_m3": 1,
+            "ty_s1": 2,
+            "ty_s2": 0,
+            "ly_total": 3,
+            "ty_total": 6,
+            "ytd_ly_m1": 0,
+            "ytd_ly_m3": 0,
+            "ytd_ly_s1": 0,
+            "ytd_ly_s2": 0,
+            "ytd_ty_m1": 0,
+            "ytd_ty_m3": 0,
+            "ytd_ty_s1": 0,
+            "ytd_ty_s2": 0,
+            "focus_models": "Pulsar N160, Pulsar 125 Carbon, Platina 110",
+            "running_schemes": "Low Down Payment \u20b94,999 + Exchange Bonus up to \u20b93,000"
+      },
+      {
+            "asd_code": "69210",
+            "asd_name": "M/S Shakir Automobiles",
+            "main_dealer": "PUSHPAK AUTOMOBILE-13135",
+            "town": "Sultanpur",
+            "target": 37,
+            "stock": 36,
+            "test_ride_target": 0,
+            "enquiry_target": 0,
+            "ly_m1": 0,
+            "ly_m3": 0,
+            "ly_s1": 0,
+            "ly_s2": 0,
+            "ty_m1": 3,
+            "ty_m3": 1,
+            "ty_s1": 2,
+            "ty_s2": 0,
+            "ly_total": 0,
+            "ty_total": 6,
+            "ytd_ly_m1": 0,
+            "ytd_ly_m3": 0,
+            "ytd_ly_s1": 0,
+            "ytd_ly_s2": 0,
+            "ytd_ty_m1": 0,
+            "ytd_ty_m3": 0,
+            "ytd_ty_s1": 0,
+            "ytd_ty_s2": 0,
+            "focus_models": "Pulsar N160, Pulsar 125 Carbon, Platina 110",
+            "running_schemes": "Low Down Payment \u20b94,999 + Exchange Bonus up to \u20b93,000"
+      },
+      {
+            "asd_code": "B13135",
+            "asd_name": "Pushpak Automobile #Bahadarabad",
+            "main_dealer": "PUSHPAK AUTOMOBILE-13135",
+            "town": "Bahadrabad",
+            "target": 12,
+            "stock": 0,
+            "test_ride_target": 0,
+            "enquiry_target": 0,
+            "ly_m1": 1,
+            "ly_m3": 1,
+            "ly_s1": 2,
+            "ly_s2": 0,
+            "ty_m1": 2,
+            "ty_m3": 0,
+            "ty_s1": 1,
+            "ty_s2": 0,
+            "ly_total": 4,
+            "ty_total": 3,
+            "ytd_ly_m1": 0,
+            "ytd_ly_m3": 0,
+            "ytd_ly_s1": 0,
+            "ytd_ly_s2": 0,
+            "ytd_ty_m1": 0,
+            "ytd_ty_m3": 0,
+            "ytd_ty_s1": 0,
+            "ytd_ty_s2": 0,
+            "focus_models": "Pulsar N160, Pulsar 125 Carbon, Platina 110",
+            "running_schemes": "Low Down Payment \u20b94,999 + Exchange Bonus up to \u20b93,000"
+      },
+      {
+            "asd_code": "A13135",
+            "asd_name": "PUSHPAK AUTOMOBILE",
+            "main_dealer": "PUSHPAK AUTOMOBILE-13135",
+            "town": "Roorkee",
+            "target": 37,
+            "stock": 0,
+            "test_ride_target": 0,
+            "enquiry_target": 0,
+            "ly_m1": 2,
+            "ly_m3": 6,
+            "ly_s1": 3,
+            "ly_s2": 0,
+            "ty_m1": 2,
+            "ty_m3": 1,
+            "ty_s1": 1,
+            "ty_s2": 0,
+            "ly_total": 11,
+            "ty_total": 4,
+            "ytd_ly_m1": 0,
+            "ytd_ly_m3": 0,
+            "ytd_ly_s1": 0,
+            "ytd_ly_s2": 0,
+            "ytd_ty_m1": 0,
+            "ytd_ty_m3": 0,
+            "ytd_ty_s1": 0,
+            "ytd_ty_s2": 0,
+            "focus_models": "Pulsar N160, Pulsar 125 Carbon, Platina 110",
+            "running_schemes": "Low Down Payment \u20b94,999 + Exchange Bonus up to \u20b93,000"
+      },
+      {
+            "asd_code": "13135",
+            "asd_name": "PUSHPAK AUTOMOBILE",
+            "main_dealer": "PUSHPAK AUTOMOBILE-13135",
+            "town": "Haridwar",
+            "target": 39,
+            "stock": 0,
+            "test_ride_target": 0,
+            "enquiry_target": 0,
+            "ly_m1": 0,
+            "ly_m3": 8,
+            "ly_s1": 2,
+            "ly_s2": 1,
+            "ty_m1": 2,
+            "ty_m3": 4,
+            "ty_s1": 7,
+            "ty_s2": 0,
+            "ly_total": 11,
+            "ty_total": 13,
+            "ytd_ly_m1": 0,
+            "ytd_ly_m3": 0,
+            "ytd_ly_s1": 0,
+            "ytd_ly_s2": 0,
+            "ytd_ty_m1": 0,
+            "ytd_ty_m3": 0,
+            "ytd_ty_s1": 0,
+            "ytd_ty_s2": 0,
+            "focus_models": "Pulsar N160, Pulsar 125 Carbon, Platina 110",
+            "running_schemes": "Low Down Payment \u20b94,999 + Exchange Bonus up to \u20b93,000"
+      },
+      {
+            "asd_code": "26362",
+            "asd_name": "Singh auto",
+            "main_dealer": "PUSHPAK AUTOMOBILE-13135",
+            "town": "Laksar",
+            "target": 15,
+            "stock": 52,
+            "test_ride_target": 0,
+            "enquiry_target": 0,
+            "ly_m1": 0,
+            "ly_m3": 0,
+            "ly_s1": 0,
+            "ly_s2": 0,
+            "ty_m1": 4,
+            "ty_m3": 0,
+            "ty_s1": 0,
+            "ty_s2": 0,
+            "ly_total": 0,
+            "ty_total": 4,
+            "ytd_ly_m1": 0,
+            "ytd_ly_m3": 0,
+            "ytd_ly_s1": 0,
+            "ytd_ly_s2": 0,
+            "ytd_ty_m1": 0,
+            "ytd_ty_m3": 0,
+            "ytd_ty_s1": 0,
+            "ytd_ty_s2": 0,
+            "focus_models": "Pulsar N160, Pulsar 125 Carbon, Platina 110",
+            "running_schemes": "Low Down Payment \u20b94,999 + Exchange Bonus up to \u20b93,000"
+      },
+      {
+            "asd_code": "29346",
+            "asd_name": "Shakir Auto.",
+            "main_dealer": "PUSHPAK AUTOMOBILE-13135",
+            "town": "Sultanpur",
+            "target": 0,
+            "stock": 0,
+            "test_ride_target": 0,
+            "enquiry_target": 0,
+            "ly_m1": 0,
+            "ly_m3": 0,
+            "ly_s1": 0,
+            "ly_s2": 0,
+            "ty_m1": 0,
+            "ty_m3": 0,
+            "ty_s1": 0,
+            "ty_s2": 0,
+            "ly_total": 0,
+            "ty_total": 0,
+            "ytd_ly_m1": 0,
+            "ytd_ly_m3": 0,
+            "ytd_ly_s1": 0,
+            "ytd_ly_s2": 0,
+            "ytd_ty_m1": 0,
+            "ytd_ty_m3": 0,
+            "ytd_ty_s1": 0,
+            "ytd_ty_s2": 0,
+            "focus_models": "Pulsar N160, Pulsar 125 Carbon, Platina 110",
+            "running_schemes": "Low Down Payment \u20b94,999 + Exchange Bonus up to \u20b93,000"
+      }
+    ];
+
+    let allAsdRows = [];
+    let currentUser = null;
+
+    const urlParams = new URLSearchParams(window.location.search);
+    const isLocalOrPreview = ["file:", "about:", "blob:", "data:"].includes(window.location.protocol) || window.location.hostname === "";
+    const urlHasAdmin = urlParams.get("admin") === "1";
+    const requestedAsdCode = (urlParams.get("asd") || "").trim();
+    const requestedDealerParam = (urlParams.get("dealer") || "").trim();
+
+    // ============================================================================
+    // FIREBASE AUTHENTICATION HANDLERS
+    // ============================================================================
+    document.getElementById("loginForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const email = document.getElementById("loginEmail").value.trim();
+      const password = document.getElementById("loginPassword").value;
+      const errBox = document.getElementById("authErrorMsg");
+      const btn = document.getElementById("loginSubmitBtn");
+
+      errBox.style.display = "none";
+      btn.disabled = true;
+      btn.textContent = "Signing in...";
+
+      try {
+        await auth.signInWithEmailAndPassword(email, password);
+      } catch (error) {
+        errBox.textContent = error.message || "Invalid email or password.";
+        errBox.style.display = "block";
+        btn.disabled = false;
+        btn.textContent = "Sign In to Console";
+      }
+    });
+
+    document.getElementById("logoutBtn").addEventListener("click", () => {
+      auth.signOut();
+    });
+
+    auth.onAuthStateChanged((user) => {
+      currentUser = user;
+      const loginScreen = document.getElementById("loginScreen");
+      const logoutBtn = document.getElementById("logoutBtn");
+      const syncText = document.getElementById("syncText");
+
+      if (user) {
+        loginScreen.style.display = "none";
+        logoutBtn.style.display = "inline-flex";
+        syncText.textContent = "SYNCING DATA...";
+        loadInitialData(user);
+      } else {
+        logoutBtn.style.display = "none";
+        document.getElementById("dashboardContent").style.display = "none";
+        document.getElementById("lockScreen").style.display = "none";
+        document.getElementById("selectorControls").classList.remove("visible");
+        document.getElementById("loginSubmitBtn").disabled = false;
+        document.getElementById("loginSubmitBtn").textContent = "Sign In to Console";
+        loginScreen.style.display = "block";
+        syncText.textContent = "AUTH REQUIRED";
+      }
+    });
+
+    // ============================================================================
+    // DATA NORMALIZATION & ACCESS ROUTING
+    // ============================================================================
+    function extractDealerCode(mainDealerStr) {
+      const str = String(mainDealerStr || "").trim();
+      const dashMatch = str.match(/-([A-Za-z0-9]+)$/);
+      if (dashMatch) return dashMatch[1];
+      const parenMatch = str.match(/\(([A-Za-z0-9]+)\)/);
+      if (parenMatch) return parenMatch[1];
+      return str.replace(/[^a-zA-Z0-9]/g, "").toUpperCase();
+    }
+
+    function cleanDealerLabel(mainDealerStr) {
+      return String(mainDealerStr || "")
+        .replace(/-[A-Za-z0-9]+$/, "")
+        .replace(/\([A-Za-z0-9]+\)/, "")
+        .trim();
+    }
+
+    function toNum(val) {
+      if (val === null || val === undefined || val === "") return 0;
+      const cleaned = String(val).replace(/[,%\s]/g, "");
+      const num = parseFloat(cleaned);
+      return isNaN(num) ? 0 : num;
+    }
+
+    function normalizeRow(raw) {
+      const getVal = (keys) => {
+        for (const k of keys) {
+          const foundKey = Object.keys(raw).find(
+            (rk) => rk.trim().toLowerCase() === k.toLowerCase()
+          );
+          if (foundKey !== undefined && raw[foundKey] !== "") {
+            return raw[foundKey];
+          }
+        }
+        return "";
+      };
+
+      const rawName = String(getVal(["ASD Name", "Branch/ASD Name", "asd_name", "Sub Dealer", "Name"])).trim();
+      const codeMatch = rawName.match(/\((\d+)\)/);
+      const explicitCode = String(getVal(["ASD Code", "asd_code", "Code", "ID"])).trim();
+      const asdCode = explicitCode || (codeMatch ? codeMatch[1] : rawName.replace(/[^a-zA-Z0-9]/g, "").toUpperCase());
+      const cleanName = rawName.replace(/\(\d+\)/, "").trim();
+
+      const tyM1 = toNum(getVal(["TY_M1", "M1_TY", "M1"]));
+      const tyM3 = toNum(getVal(["TY_M3", "M3_TY", "M3"]));
+      const tyS1 = toNum(getVal(["TY_S1", "S1_TY", "S1"]));
+      const tyS2 = toNum(getVal(["TY_S2", "S2_TY", "S2"]));
+
+      const lyM1 = toNum(getVal(["LY_M1", "M1_LY"]));
+      const lyM3 = toNum(getVal(["LY_M3", "M3_LY"]));
+      const lyS1 = toNum(getVal(["LY_S1", "S1_LY"]));
+      const lyS2 = toNum(getVal(["LY_S2", "S2_LY"]));
+
+      const tyTotal = toNum(getVal(["TY_Total", "Total_TY", "This Year", "TY Retail", "Total"])) || (tyM1 + tyM3 + tyS1 + tyS2);
+      const lyTotal = toNum(getVal(["LY_Total", "Total_LY", "Last Year", "LY Retail"])) || (lyM1 + lyM3 + lyS1 + lyS2);
+
+      const ytdLyM1 = toNum(getVal(["YTD_LY_M1", "ytd_ly_m1"]));
+      const ytdLyM3 = toNum(getVal(["YTD_LY_M3", "ytd_ly_m3"]));
+      const ytdLyS1 = toNum(getVal(["YTD_LY_S1", "ytd_ly_s1"]));
+      const ytdLyS2 = toNum(getVal(["YTD_LY_S2", "ytd_ly_s2"]));
+
+      const ytdTyM1 = toNum(getVal(["YTD_TY_M1", "ytd_ty_m1"]));
+      const ytdTyM3 = toNum(getVal(["YTD_TY_M3", "ytd_ty_m3"]));
+      const ytdTyS1 = toNum(getVal(["YTD_TY_S1", "ytd_ty_s1"]));
+      const ytdTyS2 = toNum(getVal(["YTD_TY_S2", "ytd_ty_s2"]));
+
+      const focusModels = String(getVal(["Focus_Models", "Focus Models", "focus_models"])).trim() || "Pulsar N160, Pulsar 125 Carbon, Platina 110";
+      const runningSchemes = String(getVal(["Running_Schemes", "Running Schemes", "Schemes", "running_schemes"])).trim() || "Low Down Payment ₹4,999 + Exchange Bonus up to ₹3,000";
+      const mainDealerRaw = String(getVal(["Main Dealer", "Dealer", "main_dealer"])).trim() || "Main Dealership";
+
+      return {
+        asd_code: asdCode,
+        asd_name: cleanName || "Unnamed ASD",
+        main_dealer: mainDealerRaw,
+        dealer_code: extractDealerCode(mainDealerRaw),
+        dealer_clean_name: cleanDealerLabel(mainDealerRaw),
+        town: String(getVal(["Town", "Location", "City", "town"])).trim() || "—",
+        target: toNum(getVal(["Target", "Monthly Plan", "Plan", "target", "OND Plan"])),
+        test_ride_target: toNum(getVal(["Test_Ride_Target", "Test Ride Target", "TR Target", "test_ride_target"])),
+        enquiry_target: toNum(getVal(["Enquiry_Target", "Enquiry Target", "Inquiry Target", "enquiry_target"])),
+        ty_total: tyTotal,
+        ly_total: lyTotal,
+        stock: toNum(getVal(["Stock", "Closing Stock", "stock"])),
+        ly_m1: lyM1, ly_m3: lyM3, ly_s1: lyS1, ly_s2: lyS2,
+        ty_m1: tyM1, ty_m3: tyM3, ty_s1: tyS1, ty_s2: tyS2,
+        ytd_ly_m1: ytdLyM1, ytd_ly_m3: ytdLyM3, ytd_ly_s1: ytdLyS1, ytd_ly_s2: ytdLyS2,
+        ytd_ty_m1: ytdTyM1, ytd_ty_m3: ytdTyM3, ytd_ty_s1: ytdTyS1, ytd_ty_s2: ytdTyS2,
+        focus_models: focusModels,
+        running_schemes: runningSchemes
+      };
+    }
+
+    function buildNetworkAggregate(dealerRows, titleOverride, subtitleOverride, codeOverride) {
+      const sumField = (f) => dealerRows.reduce((acc, r) => acc + (r[f] || 0), 0);
+      const first = dealerRows[0] || {};
+      return {
+        is_aggregate: true,
+        network_rows: dealerRows,
+        asd_code: codeOverride || first.dealer_code || "NETWORK",
+        asd_name: titleOverride || `${first.dealer_clean_name || first.main_dealer} — Full Network`,
+        main_dealer: subtitleOverride || `${dealerRows.length} Authorised Sub-Dealers`,
+        town: "All Locations",
+        target: sumField("target"),
+        test_ride_target: sumField("test_ride_target"),
+        enquiry_target: sumField("enquiry_target"),
+        ty_total: sumField("ty_total"),
+        ly_total: sumField("ly_total"),
+        stock: sumField("stock"),
+        ly_m1: sumField("ly_m1"), ly_m3: sumField("ly_m3"), ly_s1: sumField("ly_s1"), ly_s2: sumField("ly_s2"),
+        ty_m1: sumField("ty_m1"), ty_m3: sumField("ty_m3"), ty_s1: sumField("ty_s1"), ty_s2: sumField("ty_s2"),
+        ytd_ly_m1: sumField("ytd_ly_m1"), ytd_ly_m3: sumField("ytd_ly_m3"), ytd_ly_s1: sumField("ytd_ly_s1"), ytd_ly_s2: sumField("ytd_ly_s2"),
+        ytd_ty_m1: sumField("ytd_ty_m1"), ytd_ty_m3: sumField("ytd_ty_m3"), ytd_ty_s1: sumField("ytd_ty_s1"), ytd_ty_s2: sumField("ytd_ty_s2"),
+        focus_models: first.focus_models || "Pulsar N160, Pulsar 125 Carbon, Platina 110",
+        running_schemes: first.running_schemes || "Low Down Payment ₹4,999 + Exchange Bonus up to ₹3,000"
+      };
+    }
+
+    function showLockScreen(title, desc) {
+      document.getElementById("dashboardContent").style.display = "none";
+      const lock = document.getElementById("lockScreen");
+      document.getElementById("lockTitle").textContent = title;
+      document.getElementById("lockDesc").textContent = desc;
+      lock.style.display = "block";
+    }
+
+    function resolveUserRole(rows, user) {
+      const email = (user?.email || "").toLowerCase();
+      const emailPrefix = email.split("@")[0].replace(/^dealer[_-]?/i, "").replace(/^asd[_-]?/i, "");
+
+      const isEmailAdmin = ADMIN_EMAILS.map((e) => e.toLowerCase()).includes(email);
+      const isAdmin = urlHasAdmin || isEmailAdmin || isLocalOrPreview;
+
+      let effectiveDealer = requestedDealerParam;
+      let effectiveAsd = requestedAsdCode;
+
+      if (!isAdmin && !effectiveDealer && !effectiveAsd && emailPrefix) {
+        const matchedDealer = rows.find((r) => r.dealer_code.toLowerCase() === emailPrefix);
+        if (matchedDealer) {
+          effectiveDealer = matchedDealer.dealer_code;
+        } else {
+          const matchedAsd = rows.find((r) => r.asd_code.toLowerCase() === emailPrefix);
+          if (matchedAsd) effectiveAsd = matchedAsd.asd_code;
+        }
+      }
+
+      return { isAdmin, effectiveDealer, effectiveAsd };
+    }
+
+    function applyAccessControl(rows, user) {
+      const selectorBar = document.getElementById("selectorControls");
+      const adminCtrls = document.querySelectorAll(".admin-only-ctrl");
+      const { isAdmin, effectiveDealer, effectiveAsd } = resolveUserRole(rows, user);
+
+      // MODE 1: ASM MASTER ADMIN
+      if (isAdmin) {
+        document.getElementById("headerBrandTitle").textContent = "BAJAJ AUTO • ASM MASTER TRACKER";
+        selectorBar.classList.add("visible");
+        adminCtrls.forEach((el) => (el.style.display = "inline-flex"));
+        bindAdminListeners();
+
+        const select = document.getElementById("asdSelect");
+        select.innerHTML = "";
+
+        const dealerMap = new Map();
+        rows.forEach((r) => {
+          if (!dealerMap.has(r.dealer_code)) {
+            dealerMap.set(r.dealer_code, []);
+          }
+          dealerMap.get(r.dealer_code).push(r);
+        });
+
+        const territoryOptGroup = document.createElement("optgroup");
+        territoryOptGroup.label = "Territory & Dealer Network Rollups";
+        const allTerrOpt = document.createElement("option");
+        allTerrOpt.value = "ALL_TERRITORY";
+        allTerrOpt.textContent = `🌐 ALL UTTARAKHAND NETWORK (${rows.length} ASDs)`;
+        territoryOptGroup.appendChild(allTerrOpt);
+
+        dealerMap.forEach((dRows, dCode) => {
+          const opt = document.createElement("option");
+          opt.value = `DEALER_${dCode}`;
+          opt.textContent = `🏢 ${dRows[0].dealer_clean_name} Network (${dRows.length} ASDs)`;
+          territoryOptGroup.appendChild(opt);
+        });
+        select.appendChild(territoryOptGroup);
+
+        const asdOptGroup = document.createElement("optgroup");
+        asdOptGroup.label = "Individual ASDs";
+        rows.forEach((row) => {
+          const opt = document.createElement("option");
+          opt.value = row.asd_code;
+          opt.textContent = `${row.asd_name} (${row.town}) [${row.asd_code}]`;
+          asdOptGroup.appendChild(opt);
+        });
+        select.appendChild(asdOptGroup);
+
+        const renderSelection = (val) => {
+          if (val === "ALL_TERRITORY") {
+            renderDashboard(buildNetworkAggregate(rows, "UTTARAKHAND — Complete ASD Network", `${rows.length} Authorised Sub-Dealers across ${dealerMap.size} Main Dealers`, "UK-ALL"));
+          } else if (val.startsWith("DEALER_")) {
+            const dCode = val.replace("DEALER_", "");
+            const dRows = dealerMap.get(dCode) || rows;
+            renderDashboard(buildNetworkAggregate(dRows));
+          } else {
+            const found = rows.find((r) => r.asd_code === val) || rows[0];
+            if (found) renderDashboard(found);
+          }
+        };
+
+        let initialVal = rows.find((r) => r.target > 0 || r.ty_total > 0)?.asd_code || rows[0]?.asd_code;
+        if (effectiveDealer) {
+          const matchedDCode = Array.from(dealerMap.keys()).find(
+            (dc) => dc.toLowerCase() === effectiveDealer.toLowerCase()
+          );
+          if (matchedDCode) initialVal = `DEALER_${matchedDCode}`;
+        } else if (effectiveAsd) {
+          const matchedAsd = rows.find((r) => r.asd_code.toLowerCase() === effectiveAsd.toLowerCase());
+          if (matchedAsd) initialVal = matchedAsd.asd_code;
+        }
+
+        select.value = initialVal;
+        document.getElementById("lockScreen").style.display = "none";
+        document.getElementById("dashboardContent").style.display = "block";
+        renderSelection(initialVal);
+
+        select.onchange = (e) => renderSelection(e.target.value);
+        return;
+      }
+
+      // Non-admin user: hide admin-only buttons
+      adminCtrls.forEach((el) => (el.style.display = "none"));
+
+      // MODE 2: MAIN DEALER NETWORK LINK (?dealer=10210 or email dealer10210@...)
+      if (effectiveDealer) {
+        const dealerRows = rows.filter(
+          (r) =>
+            r.dealer_code.toLowerCase() === effectiveDealer.toLowerCase() ||
+            r.main_dealer.toLowerCase() === effectiveDealer.toLowerCase()
+        );
+
+        if (dealerRows.length === 0) {
+          selectorBar.classList.remove("visible");
+          showLockScreen(
+            "Invalid Main Dealer Code",
+            `No dealership network matched code "${effectiveDealer}". Please contact your Area Sales Manager.`
+          );
+          return;
+        }
+
+        const dealerTitle = dealerRows[0].dealer_clean_name;
+        document.getElementById("headerBrandTitle").textContent = `${dealerTitle.toUpperCase()} • NETWORK`;
+        selectorBar.classList.add("visible");
+
+        const select = document.getElementById("asdSelect");
+        select.innerHTML = "";
+
+        const allOpt = document.createElement("option");
+        allOpt.value = "ALL_NETWORK";
+        allOpt.textContent = `🏢 ALL ${dealerTitle} Network (${dealerRows.length} ASDs)`;
+        select.appendChild(allOpt);
+
+        dealerRows.forEach((row) => {
+          const opt = document.createElement("option");
+          opt.value = row.asd_code;
+          opt.textContent = `${row.asd_name} (${row.town}) [${row.asd_code}]`;
+          select.appendChild(opt);
+        });
+
+        const renderDealerSelection = (val) => {
+          if (val === "ALL_NETWORK") {
+            renderDashboard(buildNetworkAggregate(dealerRows));
+          } else {
+            const found = dealerRows.find((r) => r.asd_code === val);
+            if (found) renderDashboard(found);
+          }
+        };
+
+        select.value = "ALL_NETWORK";
+        document.getElementById("lockScreen").style.display = "none";
+        document.getElementById("dashboardContent").style.display = "block";
+        renderDealerSelection("ALL_NETWORK");
+
+        select.onchange = (e) => renderDealerSelection(e.target.value);
+        return;
+      }
+
+      // MODE 3: SINGLE ASD LOCKED LINK (?asd=28127 or email 28127@...)
+      selectorBar.classList.remove("visible");
+
+      if (!effectiveAsd) {
+        showLockScreen(
+          "Authorized Network Link Required",
+          `Signed in as ${user.email}, but no ASD or Dealer code was matched. Open your unique ?asd= or ?dealer= link.`
+        );
+        return;
+      }
+
+      const matchedAsd = rows.find((r) => r.asd_code.toLowerCase() === effectiveAsd.toLowerCase());
+      if (!matchedAsd) {
+        showLockScreen(
+          "Invalid ASD Access Code",
+          `No dealership record matched code "${effectiveAsd}". Please contact your Area Sales Manager.`
+        );
+        return;
+      }
+
+      document.getElementById("lockScreen").style.display = "none";
+      document.getElementById("dashboardContent").style.display = "block";
+      renderDashboard(matchedAsd);
+    }
+
+    function calcGrowth(ly, ty) {
+      if (ly > 0) return Math.round(((ty - ly) / ly) * 100);
+      return ty > 0 ? 100 : 0;
+    }
+
+    function renderDashboard(asd) {
+      document.title = `${asd.asd_name} • Bajaj Dashboard`;
+      document.getElementById("asdTitle").textContent = asd.asd_name;
+      document.getElementById("asdSubMeta").textContent = asd.is_aggregate
+        ? `${asd.main_dealer} • Dealer Code: ${asd.asd_code}`
+        : `Dealer: ${asd.main_dealer} • Town: ${asd.town} • Code: ${asd.asd_code}`;
+
+      const grPct = calcGrowth(asd.ly_total, asd.ty_total);
+      const grSign = grPct > 0 ? "+" : "";
+      const grClass = grPct > 0 ? "pos" : (grPct < 0 ? "neg" : "neu");
+
+      const achPct = asd.target > 0 ? Math.round((asd.ty_total / asd.target) * 100) : 0;
+      const perfBadge = document.getElementById("perfBadge");
+      if (asd.target === 0 && asd.ty_total === 0) {
+        perfBadge.textContent = "AWAITING DATA";
+        perfBadge.style.background = "#e5e7eb";
+        perfBadge.style.color = "#374151";
+      } else if (achPct >= 90 || grPct >= 15) {
+        perfBadge.textContent = "ON TRACK";
+        perfBadge.style.background = "var(--green-bg)";
+        perfBadge.style.color = "#065f46";
+      } else if (achPct >= 65 || grPct >= 0) {
+        perfBadge.textContent = "MODERATE";
+        perfBadge.style.background = "var(--amber-bg)";
+        perfBadge.style.color = "#92400e";
+      } else {
+        perfBadge.textContent = "NEEDS FOCUS";
+        perfBadge.style.background = "var(--red-bg)";
+        perfBadge.style.color = "#991b1b";
+      }
+
+      document.getElementById("kpiRetailTY").textContent = asd.ty_total.toLocaleString();
+      const kpiGrEl = document.getElementById("kpiRetailGr");
+      kpiGrEl.className = `kpi-sub ${grClass}`;
+      kpiGrEl.textContent = `LY: ${asd.ly_total} (${grSign}${grPct}%)`;
+
+      document.getElementById("kpiTarget").textContent = asd.target.toLocaleString();
+      const balance = Math.max(0, asd.target - asd.ty_total);
+      document.getElementById("kpiBalance").textContent =
+        asd.target === 0 ? "No target set yet" : (balance === 0 ? "Target Achieved!" : `Balance: ${balance} units`);
+
+      document.getElementById("kpiEnquiryTarget").textContent = asd.enquiry_target.toLocaleString();
+      document.getElementById("kpiEnquiryNote").textContent =
+        asd.target > 0 && asd.enquiry_target > 0
+          ? `${(asd.enquiry_target / asd.target).toFixed(1)}x of retail target`
+          : "Monthly Lead Goal";
+
+      document.getElementById("kpiTestRideTarget").textContent = asd.test_ride_target.toLocaleString();
+      document.getElementById("kpiTestRideNote").textContent =
+        asd.enquiry_target > 0 && asd.test_ride_target > 0
+          ? `${Math.round((asd.test_ride_target / asd.enquiry_target) * 100)}% of enquiry target`
+          : "Monthly TR Goal";
+
+      document.getElementById("kpiStock").textContent = asd.stock.toLocaleString();
+      const dailyRate = asd.ty_total > 0 ? asd.ty_total / 30 : 0;
+      const stockDays = dailyRate > 0 ? Math.round(asd.stock / dailyRate) : 0;
+      document.getElementById("kpiStockDays").textContent =
+        dailyRate > 0 ? `~${stockDays} days cover` : "No TY retail yet";
+
+      const premUnits = asd.ty_m3 + asd.ty_s1 + asd.ty_s2;
+      const premShare = asd.ty_total > 0 ? Math.round((premUnits / asd.ty_total) * 100) : 0;
+      document.getElementById("kpiPremiumShare").textContent = `${premShare}%`;
+      document.getElementById("kpiPremiumUnits").textContent = `${premUnits} / ${asd.ty_total} units`;
+
+      const cappedPct = Math.min(100, achPct);
+      document.getElementById("achPctText").textContent = `${achPct}%`;
+      document.getElementById("achProgressFill").style.width = `${cappedPct}%`;
+      document.getElementById("achLeftLabel").textContent = `Achieved: ${asd.ty_total}`;
+      document.getElementById("achRightLabel").textContent = `Target: ${asd.target}`;
+
+      const netCard = document.getElementById("networkBreakdownCard");
+      if (asd.is_aggregate && Array.isArray(asd.network_rows)) {
+        netCard.style.display = "block";
+        document.getElementById("networkCountTag").textContent = `${asd.network_rows.length} ASDs`;
+        const netBody = document.getElementById("networkTableBody");
+        netBody.innerHTML = "";
+
+        const sortedRows = [...asd.network_rows].sort((a, b) => b.ty_total - a.ty_total || b.target - a.target);
+        sortedRows.forEach((r) => {
+          const rowAch = r.target > 0 ? Math.round((r.ty_total / r.target) * 100) : 0;
+          const achClass = rowAch >= 90 ? "pos" : (rowAch >= 50 ? "neu" : "neg");
+          const tr = document.createElement("tr");
+          tr.className = "clickable-row";
+          tr.innerHTML = `
+            <td>
+              <div style="font-weight:700; color:var(--primary);">${r.asd_name}</div>
+              <div style="font-size:11px; color:var(--text-muted);">${r.town} • ${r.asd_code}</div>
+            </td>
+            <td class="num">${r.target}</td>
+            <td class="num">${r.ty_total}</td>
+            <td class="num ${achClass}">${rowAch}%</td>
+            <td class="num">${r.stock}</td>
+          `;
+          tr.onclick = () => {
+            const sel = document.getElementById("asdSelect");
+            if (sel) {
+              sel.value = r.asd_code;
+              sel.dispatchEvent(new Event("change"));
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }
+          };
+          netBody.appendChild(tr);
+        });
+
+        const totTr = document.createElement("tr");
+        totTr.className = "total-row";
+        totTr.innerHTML = `
+          <td>Network Total</td>
+          <td class="num">${asd.target}</td>
+          <td class="num">${asd.ty_total}</td>
+          <td class="num">${achPct}%</td>
+          <td class="num">${asd.stock}</td>
+        `;
+        netBody.appendChild(totTr);
+      } else {
+        netCard.style.display = "none";
+      }
+
+      const mtdSegments = [
+        { name: "M1 (Commuter 100cc)", ly: asd.ly_m1, ty: asd.ty_m1 },
+        { name: "M3 (125cc Segment)", ly: asd.ly_m3, ty: asd.ty_m3 },
+        { name: "S1 (Pulsar 150-220)", ly: asd.ly_s1, ty: asd.ty_s1 },
+        { name: "S2 (Dominar / NS400)", ly: asd.ly_s2, ty: asd.ty_s2 }
+      ];
+
+      const mtdBody = document.getElementById("mtdTableBody");
+      mtdBody.innerHTML = "";
+      mtdSegments.forEach((seg) => {
+        const sGr = calcGrowth(seg.ly, seg.ty);
+        const sClass = sGr > 0 ? "pos" : (sGr < 0 ? "neg" : "neu");
+        const sSign = sGr > 0 ? "+" : "";
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td>${seg.name}</td>
+          <td class="num">${seg.ly}</td>
+          <td class="num">${seg.ty}</td>
+          <td class="num ${sClass}">${sSign}${sGr}%</td>
+        `;
+        mtdBody.appendChild(tr);
+      });
+      const mtdTotalTr = document.createElement("tr");
+      mtdTotalTr.className = "total-row";
+      mtdTotalTr.innerHTML = `
+        <td>Total MTD</td>
+        <td class="num">${asd.ly_total}</td>
+        <td class="num">${asd.ty_total}</td>
+        <td class="num ${grClass}">${grSign}${grPct}%</td>
+      `;
+      mtdBody.appendChild(mtdTotalTr);
+
+      const ytdSegments = [
+        { name: "M1 (Commuter 100cc)", ly: asd.ytd_ly_m1, ty: asd.ytd_ty_m1 },
+        { name: "M3 (125cc Segment)", ly: asd.ytd_ly_m3, ty: asd.ytd_ty_m3 },
+        { name: "S1 (Pulsar 150-220)", ly: asd.ytd_ly_s1, ty: asd.ytd_ty_s1 },
+        { name: "S2 (Dominar / NS400)", ly: asd.ytd_ly_s2, ty: asd.ytd_ty_s2 }
+      ];
+
+      const ytdLySum = ytdSegments.reduce((acc, s) => acc + s.ly, 0);
+      const ytdTySum = ytdSegments.reduce((acc, s) => acc + s.ty, 0);
+      const ytdGrPct = calcGrowth(ytdLySum, ytdTySum);
+      const ytdSign = ytdGrPct > 0 ? "+" : "";
+      const ytdClass = ytdGrPct > 0 ? "pos" : (ytdGrPct < 0 ? "neg" : "neu");
+
+      document.getElementById("ytdLyTotal").textContent = ytdLySum.toLocaleString();
+      document.getElementById("ytdTyTotal").textContent = ytdTySum.toLocaleString();
+      const ytdGrEl = document.getElementById("ytdGrowthPct");
+      ytdGrEl.textContent = `${ytdSign}${ytdGrPct}%`;
+      ytdGrEl.className = `ytd-mini-val ${ytdClass}`;
+
+      const ytdBody = document.getElementById("ytdTableBody");
+      ytdBody.innerHTML = "";
+      ytdSegments.forEach((seg) => {
+        const sGr = calcGrowth(seg.ly, seg.ty);
+        const sClass = sGr > 0 ? "pos" : (sGr < 0 ? "neg" : "neu");
+        const sSign = sGr > 0 ? "+" : "";
+        const mixPct = ytdTySum > 0 ? Math.round((seg.ty / ytdTySum) * 100) : 0;
+
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td>${seg.name}</td>
+          <td class="num">${seg.ly}</td>
+          <td class="num">${seg.ty}</td>
+          <td class="num ${sClass}">${sSign}${sGr}%</td>
+          <td class="num neu">${mixPct}%</td>
+        `;
+        ytdBody.appendChild(tr);
+      });
+      const ytdTotalTr = document.createElement("tr");
+      ytdTotalTr.className = "total-row";
+      ytdTotalTr.innerHTML = `
+        <td>Total YTD</td>
+        <td class="num">${ytdLySum}</td>
+        <td class="num">${ytdTySum}</td>
+        <td class="num ${ytdClass}">${ytdSign}${ytdGrPct}%</td>
+        <td class="num">100%</td>
+      `;
+      ytdBody.appendChild(ytdTotalTr);
+
+      document.getElementById("focusModelsText").textContent = asd.focus_models;
+      document.getElementById("runningSchemesText").textContent = asd.running_schemes;
+    }
+
+    function processWorkbookBuffer(arrayBuffer, sourceLabel) {
+      const workbook = XLSX.read(arrayBuffer, { type: "array" });
+      const sheetName = workbook.SheetNames.includes("ASD_Live_Feed")
+        ? "ASD_Live_Feed"
+        : workbook.SheetNames[0];
+      const worksheet = workbook.Sheets[sheetName];
+      const rawJson = XLSX.utils.sheet_to_json(worksheet, { defval: "" });
+
+      const parsed = rawJson
+        .map(normalizeRow)
+        .filter((r) => r.asd_name && r.asd_name.toLowerCase() !== "total" && r.asd_name !== "Unnamed ASD");
+
+      if (parsed.length > 0) {
+        allAsdRows = parsed;
+        document.getElementById("demoBanner").style.display = "none";
+        document.getElementById("syncText").textContent = sourceLabel;
+        document.getElementById("lastUpdatedNote").textContent =
+          `Updated: ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} • Bajaj Auto Tracker`;
+        applyAccessControl(allAsdRows, currentUser);
+      }
+    }
+
+    let adminListenersBound = false;
+    function bindAdminListeners() {
+      if (adminListenersBound) return;
+      adminListenersBound = true;
+
+      document.getElementById("excelUploadInput").addEventListener("change", (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = function (evt) {
+          processWorkbookBuffer(evt.target.result, "EXCEL LOADED");
+          showToast(`Loaded ${file.name}!`);
+        };
+        reader.readAsArrayBuffer(file);
+      });
+
+      const baseHostedUrl = "https://lakshyadev17-blip.github.io/bajaj-dealer-console/";
+
+      document.getElementById("copyAsdLinkBtn").addEventListener("click", () => {
+        const val = document.getElementById("asdSelect").value;
+        const originPath = isLocalOrPreview ? baseHostedUrl : `${window.location.origin}${window.location.pathname}`;
+        if (val === "ALL_TERRITORY" || val.startsWith("DEALER_")) {
+          showToast("Select a specific ASD first to copy its individual link.");
+          return;
+        }
+        const cleanShareUrl = `${originPath}?asd=${encodeURIComponent(val)}`;
+        navigator.clipboard.writeText(cleanShareUrl).then(() => {
+          showToast(`Copied locked ASD link for ${val}!`);
+        });
+      });
+
+      document.getElementById("copyDealerLinkBtn").addEventListener("click", () => {
+        const val = document.getElementById("asdSelect").value;
+        const originPath = isLocalOrPreview ? baseHostedUrl : `${window.location.origin}${window.location.pathname}`;
+        let dCode = "";
+        if (val.startsWith("DEALER_")) {
+          dCode = val.replace("DEALER_", "");
+        } else {
+          const found = allAsdRows.find((r) => r.asd_code === val);
+          dCode = found ? found.dealer_code : "10210";
+        }
+        const cleanDealerUrl = `${originPath}?dealer=${encodeURIComponent(dCode)}`;
+        navigator.clipboard.writeText(cleanDealerUrl).then(() => {
+          showToast(`Copied Main Dealer network link for ${dCode}!`);
+        });
+      });
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById("toast");
+      toast.textContent = msg;
+      toast.classList.add("show");
+      setTimeout(() => toast.classList.remove("show"), 2500);
+    }
+
+    async function fetchFromAppsScript(user) {
+      const token = await user.getIdToken();
+      const url = `${APPS_SCRIPT_API_URL}?token=${encodeURIComponent(token)}&t=${Date.now()}`;
+      const res = await fetch(url, { redirect: "follow" });
+      if (!res.ok) throw new Error(`Apps Script HTTP ${res.status}`);
+      const payload = await res.json();
+      const rawRows = Array.isArray(payload) ? payload : (payload.rows || payload.data || []);
+      if (!Array.isArray(rawRows) || rawRows.length === 0) throw new Error("Empty Apps Script response");
+      return rawRows;
+    }
+
+    async function fetchFromCsvFallback() {
+      const cacheBustUrl = `${LIVE_CSV_FALLBACK_URL}&t=${Date.now()}`;
+      const response = await fetch(cacheBustUrl, { redirect: "follow" });
+      if (!response.ok) throw new Error(`CSV HTTP ${response.status}`);
+      const csvText = await response.text();
+      const results = Papa.parse(csvText, { header: true, skipEmptyLines: true });
+      return results.data;
+    }
+
+    async function loadInitialData(user) {
+      const syncText = document.getElementById("syncText");
+
+      try {
+        let rawData;
+        try {
+          rawData = await fetchFromAppsScript(user);
+        } catch (scriptErr) {
+          console.warn("Apps Script API fallback to published CSV:", scriptErr);
+          rawData = await fetchFromCsvFallback();
+        }
+
+        const parsed = rawData
+          .map(normalizeRow)
+          .filter((r) => r.asd_name && r.asd_name.toLowerCase() !== "total" && r.asd_name !== "Unnamed ASD");
+
+        if (parsed.length === 0) throw new Error("No valid rows returned");
+
+        allAsdRows = parsed;
+        syncText.textContent = "LIVE SYNCED";
+        document.getElementById("lastUpdatedNote").textContent =
+          `Refreshed: ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} • Bajaj Auto Tracker`;
+        applyAccessControl(allAsdRows, user);
+      } catch (err) {
+        console.warn("Live fetch failed, using backup data:", err);
+        syncText.textContent = "BACKUP DATA";
+        const banner = document.getElementById("demoBanner");
+        banner.style.display = "block";
+        banner.innerHTML =
+          "<strong>Offline / Backup Snapshot:</strong> Could not reach live Google Sheet feed. Displaying cached network figures.";
+        allAsdRows = OFFLINE_BACKUP_ROWS.map((r) => normalizeRow(r));
+        applyAccessControl(allAsdRows, user);
+      }
+    }
+  </script>
+</body>
+</html>
